@@ -58,7 +58,7 @@ jobs:
     strategy:
       matrix:
         node:
-          - "20.17" # Oldest supported
+          - "22.22.2" # Oldest supported
           - "22.x"
           - "24.x" # Newest lts
     name: E2E Tests
