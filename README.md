@@ -13,6 +13,7 @@ The tool is designed to work with [the OpenUPM registry](https://openupm.com), b
     - [Cannot find module 'node:net'](#cannot-find-module-nodenet)
   - [Commands](#commands)
     - [Add packages](#add-packages)
+    - [Update packages](#update-packages)
     - [Remove packages](#remove-packages)
     - [Search packages](#search-packages)
     - [View package information](#view-package-information)
@@ -77,6 +78,18 @@ openupm add com.my.package@1.2.3
 ```
 
 Checkout [the commands doc page](./docs/cmd-add.md) for more information.
+
+### Update packages
+
+Use `openupm update` to get the newest patch versions of your installed packages, or `openupm upgrade` to get the latest versions, including new major ones. Both work for all packages at once, or only for the ones you specify.
+
+```sh
+openupm update
+openupm upgrade
+openupm upgrade --preview com.my.package
+```
+
+Checkout the commands doc pages for [update](./docs/cmd-update.md) and [upgrade](./docs/cmd-upgrade.md) for more information.
 
 ### Remove packages
 

@@ -2,7 +2,7 @@ import { createCommand, Option } from "@commander-js/extra-typings";
 import chalk from "chalk";
 import type { DebugLog } from "../domain/logging.js";
 import { getHomePathFromEnv } from "../domain/special-paths.js";
-import { readTextFile, writeTextFile } from "../io/fs.js";
+import { getDirectoriesInFs, readTextFile, writeTextFile } from "../io/fs.js";
 import type {
   GetAllRegistryPackuments,
   GetAuthToken,
@@ -17,6 +17,7 @@ import { makeLoginCmd } from "./cmd-login.js";
 import { makeLsCmd } from "./cmd-ls.js";
 import { makeRemoveCmd } from "./cmd-remove.js";
 import { makeSearchCmd } from "./cmd-search.js";
+import { makeUpdateCmd, makeUpgradeCmd } from "./cmd-update.js";
 import { makeViewCmd } from "./cmd-view.js";
 import type { Logger } from "./logger.js";
 
@@ -78,6 +79,19 @@ export function makeOpenupmCli(
       debugLog
     )
   );
+
+  for (const makeCmd of [makeUpdateCmd, makeUpgradeCmd])
+    program.addCommand(
+      makeCmd(
+        fetchCheckUrlExists,
+        fetchPackument,
+        readTextFile,
+        writeTextFile,
+        getDirectoriesInFs,
+        log,
+        debugLog
+      )
+    );
 
   program.addCommand(makeRemoveCmd(readTextFile, writeTextFile, debugLog, log));
 

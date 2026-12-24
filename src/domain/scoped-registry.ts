@@ -82,3 +82,29 @@ export function makeEmptyScopedRegistryFor(
   const name = new URL(registryUrl).hostname;
   return makeScopedRegistry(name, registryUrl);
 }
+
+/**
+ * Finds the scoped registry from which Unity resolves a package. Scopes match
+ * either the exact package name or a namespace. If multiple scopes match then
+ * the most specific one wins.
+ * @param registries The scoped registries of a project.
+ * @param packageName The name of the package.
+ * @returns The registry or null if no scope matches, which means that the
+ * package is resolved from the Unity registry.
+ */
+export function tryFindRegistryForPackage(
+  registries: ReadonlyArray<ScopedRegistry>,
+  packageName: DomainName
+): ScopedRegistry | null {
+  let bestMatch: ScopedRegistry | null = null;
+  let bestScopeLength = 0;
+  for (const registry of registries)
+    for (const scope of registry.scopes) {
+      const isMatch =
+        packageName === scope || packageName.startsWith(`${scope}.`);
+      if (!isMatch || scope.length <= bestScopeLength) continue;
+      bestMatch = registry;
+      bestScopeLength = scope.length;
+    }
+  return bestMatch;
+}

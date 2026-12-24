@@ -16,6 +16,10 @@ import {
 } from "../app/get-dependencies.js";
 import { DependencyGraphTooLargeError } from "../app/resolve-dependencies.js";
 import {
+  PackageNotUpdatableError,
+  type NotUpdatableReason,
+} from "../app/update-dependencies.js";
+import {
   EditorVersionNotSupportedError,
   PackumentNotFoundError,
 } from "../domain/common-errors.js";
@@ -59,9 +63,26 @@ function stringifyUnresolvedDependency(
   );
 }
 
+function notUpdatableMessageFor(reason: NotUpdatableReason): string {
+  switch (reason) {
+    case "notInstalled":
+      return "it is not a direct dependency of the project";
+    case "notAVersion":
+      return "it is installed from a url or file";
+    case "embedded":
+      return "it is embedded in the projects Packages directory";
+    case "otherSource":
+      return "it is installed from a different registry";
+  }
+}
+
 function makeErrorMessageFor(error: unknown): string | null {
   if (error instanceof PackumentNotFoundError)
     return `Package "${error.packageName}" could not be found.`;
+  if (error instanceof PackageNotUpdatableError)
+    return `Can not update "${error.packageName}" because ${notUpdatableMessageFor(
+      error.reason
+    )}.`;
   if (error instanceof EditorVersionNotSupportedError)
     return `OpenUPM is not compatible with Unity ${stringifyEditorVersion(
       error.version
@@ -121,6 +142,15 @@ function makeErrorMessageFor(error: unknown): string | null {
 function tryMakeFixSuggestionFor(error: unknown): string | null {
   if (error instanceof PackumentNotFoundError)
     return "Did you make a typo when spelling the name?";
+  if (error instanceof PackageNotUpdatableError)
+    switch (error.reason) {
+      case "notInstalled":
+        return `Use "openupm add" to install it.`;
+      case "otherSource":
+        return "Specify the registry it was installed from with --registry.";
+      default:
+        return null;
+    }
   if (error instanceof CompatibilityCheckFailedError)
     return `Fix the issue or run with --force to add anyway.`;
   if (error instanceof PackageIncompatibleError)

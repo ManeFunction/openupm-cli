@@ -145,48 +145,39 @@ function pickMostFixable(
 }
 
 /**
- * Atomically adds one or more dependencies to a project manifest.
- * @param readTextFile IO function for reading text files.
- * @param writeTextFile IO function for writing text files.
+ * Adds one or more dependencies to a project manifest object. Does not touch
+ * the file-system.
  * @param fetchPackument IO function for fetching remote packuments.
  * @param checkUrlExists  IO function for checking whether a URL exists.
  * @param debugLog IO function for printing debug logs.
  * @param warnLog IO function for printing user-facing warnings.
- * @param projectDirectory The projects root directory.
  * @param editorVersion The projects editor version. Will be used to check
  * compatibility. If set to null then compatibility will not be checked.
  * @param sources The sources from which to resolve the packuments.
  * @param force Whether to force add the dependencies.
  * @param shouldAddTestable Whether to also add dependencies to the `testables`.
+ * @param shouldAddScope Decides whether a scope should be added for a resolved
+ * package.
+ * @param manifest The manifest to add the dependencies to.
  * @param packageSpecs Specs of the dependencies to add.
- * @returns A summary of the added packages.
+ * @returns The updated manifest and a summary of the added packages.
  */
-export async function addDependenciesUsing(
-  readTextFile: ReadTextFile,
-  writeTextFile: WriteTextFile,
+export async function addDependenciesToManifestUsing(
   fetchPackument: GetRegistryPackument,
   checkUrlExists: CheckUrlExists,
   debugLog: DebugLog,
   warnLog: WarnLog,
-  projectDirectory: string,
   editorVersion: ReleaseVersion | null,
   sources: ReadonlyArray<Registry>,
   force: boolean,
   shouldAddTestable: boolean,
+  shouldAddScope: (
+    manifest: UnityProjectManifest,
+    packageName: DomainName
+  ) => boolean,
+  manifest: UnityProjectManifest,
   packageSpecs: ReadonlyArray<PackageSpec>
-): Promise<Readonly<Record<DomainName, AddResult>>> {
-  const loadProjectManifest = partialApply(
-    loadProjectManifestUsing,
-    readTextFile,
-    debugLog
-  );
-
-  const saveProjectManifest = partialApply(
-    saveProjectManifestUsing,
-    readTextFile,
-    writeTextFile
-  );
-
+): Promise<[UnityProjectManifest, Readonly<Record<DomainName, AddResult>>]> {
   const getRegistryPackumentVersion = partialApply(
     fetchRegistryPackumentVersionUsing,
     fetchPackument
@@ -242,6 +233,7 @@ export async function addDependenciesUsing(
         dependency.source === "built-in" ||
         dependency.source === unityRegistryUrl;
       if (isUnityPackage) continue;
+      if (!shouldAddScope(manifest, dependencyName)) continue;
 
       if (!(dependency.source in scopes)) scopes[dependency.source] = [];
       scopes[dependency.source]!.push(dependencyName);
@@ -353,8 +345,6 @@ export async function addDependenciesUsing(
     return addProjectDependency(manifest, packageName, versionToAdd);
   }
 
-  let manifest = await loadProjectManifest(projectDirectory);
-
   const results: Record<DomainName, AddResult> = {};
   for (const packageSpec of packageSpecs) {
     const [packageName, version] = splitPackageSpec(packageSpec);
@@ -368,7 +358,66 @@ export async function addDependenciesUsing(
     results[packageName] = result;
   }
 
-  await saveProjectManifest(projectDirectory, manifest);
+  return [manifest, results];
+}
+
+/**
+ * Atomically adds one or more dependencies to a project manifest.
+ * @param readTextFile IO function for reading text files.
+ * @param writeTextFile IO function for writing text files.
+ * @param fetchPackument IO function for fetching remote packuments.
+ * @param checkUrlExists  IO function for checking whether a URL exists.
+ * @param debugLog IO function for printing debug logs.
+ * @param warnLog IO function for printing user-facing warnings.
+ * @param projectDirectory The projects root directory.
+ * @param editorVersion The projects editor version. Will be used to check
+ * compatibility. If set to null then compatibility will not be checked.
+ * @param sources The sources from which to resolve the packuments.
+ * @param force Whether to force add the dependencies.
+ * @param shouldAddTestable Whether to also add dependencies to the `testables`.
+ * @param packageSpecs Specs of the dependencies to add.
+ * @returns A summary of the added packages.
+ */
+export async function addDependenciesUsing(
+  readTextFile: ReadTextFile,
+  writeTextFile: WriteTextFile,
+  fetchPackument: GetRegistryPackument,
+  checkUrlExists: CheckUrlExists,
+  debugLog: DebugLog,
+  warnLog: WarnLog,
+  projectDirectory: string,
+  editorVersion: ReleaseVersion | null,
+  sources: ReadonlyArray<Registry>,
+  force: boolean,
+  shouldAddTestable: boolean,
+  packageSpecs: ReadonlyArray<PackageSpec>
+): Promise<Readonly<Record<DomainName, AddResult>>> {
+  const manifest = await loadProjectManifestUsing(
+    readTextFile,
+    debugLog,
+    projectDirectory
+  );
+
+  const [updatedManifest, results] = await addDependenciesToManifestUsing(
+    fetchPackument,
+    checkUrlExists,
+    debugLog,
+    warnLog,
+    editorVersion,
+    sources,
+    force,
+    shouldAddTestable,
+    () => true,
+    manifest,
+    packageSpecs
+  );
+
+  await saveProjectManifestUsing(
+    readTextFile,
+    writeTextFile,
+    projectDirectory,
+    updatedManifest
+  );
 
   return results;
 }

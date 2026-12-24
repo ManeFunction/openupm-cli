@@ -4,11 +4,12 @@ import {
   makeEmptyScopedRegistryFor,
   makeScopedRegistry,
   removeScope,
+  tryFindRegistryForPackage,
 } from "../../../src/domain/scoped-registry.js";
 import { DomainName } from "../../../src/domain/domain-name.js";
 import fc from "fast-check";
 import { arbDomainName } from "./domain-name.arb.js";
-import { someRegistryUrl } from "../../common/data-registry.js";
+import { otherRegistryUrl, someRegistryUrl } from "../../common/data-registry.js";
 import { unityRegistryUrl } from "../../../src/domain/registry-url.js";
 import { describe, expect, it } from "vitest";
 
@@ -111,6 +112,36 @@ describe("scoped-registry", () => {
 
           expect(registry.scopes).toHaveLength(0);
         })
+      );
+    });
+  });
+
+  describe("find registry for package", () => {
+    const scope = (s: string) => DomainName.parse(s);
+    const some = makeScopedRegistry("some", someRegistryUrl, [
+      scope("com.some"),
+      scope("com.other.exact"),
+    ]);
+    const other = makeScopedRegistry("other", otherRegistryUrl, [
+      scope("com.other"),
+      scope("com.some.special"),
+    ]);
+
+    it.each([
+      ["com.some", some],
+      ["com.some.package", some],
+      ["com.some.special", other],
+      ["com.some.special.package", other],
+      ["com.other.exact", some],
+      ["com.other.package", other],
+      ["com.something", null],
+      ["com.unity.ugui", null],
+    ])("should resolve %s from most specific scope", (name, expected) => {
+      expect(tryFindRegistryForPackage([some, other], scope(name))).toBe(
+        expected
+      );
+      expect(tryFindRegistryForPackage([other, some], scope(name))).toBe(
+        expected
       );
     });
   });
